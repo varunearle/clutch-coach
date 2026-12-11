@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0d0e10">
+<title>Clutch · On-device AI esports coach</title>
+<meta name="description" content="Clutch is an on-device AI esports coach for mobile shooters, built for iQOO phones. Try the aim drill prototype.">
+<style>
+:root{--bg:#0d0e10;--panel:#16181c;--line:#2a2d33;--text:#e9e9ea;--mute:#9a9ca3;--acc:#f2c230;--good:#5fc77d;--bad:#e5655a}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+a{color:var(--acc)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.wrap{max-width:720px;margin:0 auto;padding:20px 18px 48px}
+header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:22px}
+.brand{font-weight:800;letter-spacing:.14em;font-size:20px}
+.brand span{color:var(--acc)}
+.tag{font-size:12px;color:var(--mute)}
+h1{font-size:28px;line-height:1.2;margin-bottom:10px}
+h2{font-size:18px;margin:28px 0 10px}
+p{color:#cfd0d3;margin-bottom:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;margin:14px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.seg{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{background:transparent;color:var(--text);border:0;padding:10px 14px;font:inherit;font-size:14px;cursor:pointer}
+.seg button.on{background:var(--acc);color:#111;font-weight:700}
+.seg button:disabled{opacity:.35;cursor:not-allowed}
+label{font-size:14px;color:var(--mute)}
+input[type=range]{width:180px;accent-color:var(--acc)}
+.btn{display:inline-block;background:var(--acc);color:#111;border:0;border-radius:4px;padding:14px 22px;font:inherit;font-weight:800;letter-spacing:.04em;cursor:pointer;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+ol,ul{padding-left:20px;color:#cfd0d3}
+li{margin:6px 0}
+footer{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;font-size:13px;color:var(--mute);display:flex;gap:16px;flex-wrap:wrap}
+.hide{display:none!important}
+#drill{position:fixed;inset:0;background:#0a0b0d;touch-action:none;user-select:none;-webkit-user-select:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#hud{position:absolute;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;font-size:13px;color:var(--mute);pointer-events:none}
+#fire{position:absolute;right:max(22px,env(safe-area-inset-right));bottom:max(26px,env(safe-area-inset-bottom));width:92px;height:92px;border-radius:50%;border:2px solid var(--acc);background:rgba(242,194,48,.14);color:var(--acc);font-weight:800;letter-spacing:.08em;font-size:13px;touch-action:none}
+#fire:active{background:rgba(242,194,48,.35)}
+#quit{position:absolute;left:12px;bottom:max(18px,env(safe-area-inset-bottom));background:transparent;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:8px 12px;font:inherit;font-size:13px}
+#msg{position:absolute;left:50%;top:22%;transform:translateX(-50%);text-align:center;width:86%;pointer-events:none}
+#msg b{display:block;font-size:22px;margin-bottom:6px}
+#msg span{color:var(--mute);font-size:14px}
+.score{display:flex;align-items:baseline;gap:12px}
+.score .n{font-size:56px;font-weight:800;color:var(--acc);line-height:1}
+.metric{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:12px 0}
+.metric .bar{grid-column:1/3;height:6px;background:#23262b;border-radius:2px;overflow:hidden}
+.metric .bar i{display:block;height:100%;background:var(--acc)}
+.metric .v{font-family:ui-monospace,Menlo,monospace;font-size:14px}
+.tip{border-left:3px solid var(--acc);padding:8px 12px;margin:10px 0;background:#121418}
+.tip b{display:block;margin-bottom:2px}
+table{width:100%;border-collapse:collapse;font-size:13px;font-family:ui-monospace,Menlo,monospace}
+th,td{text-align:right;padding:6px 4px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:500}
+.small{font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div id="home" class="wrap">
+<header><div class="brand">CLUTCH<span>.</span></div><div class="tag mono">Prototype · iQOO Builders Cup</div></header>
+<h1>Your phone is your esports coach.</h1>
+<p>Clutch is an on-device AI coach for mobile shooters like BGMI, Free Fire and CODM. On an iQOO phone it records your match, and after you finish it analyses every fight on the phone itself and tells you exactly what to fix.</p>
+<p>This web prototype is the drill part of Clutch. Play 12 targets and it measures your real aim from your thumb or the gyroscope, then coaches you on what it found. Best on an Android phone held sideways.</p>
+<div class="card">
+<div class="row" style="justify-content:space-between">
+<label>Aim input</label>
+<div class="seg" id="inputSeg">
+<button data-v="thumb" class="on">Thumb drag</button>
+<button data-v="gyro" id="gyroBtn">Gyroscope</button>
+</div>
+</div>
+<div class="row" style="justify-content:space-between;margin-top:14px">
+<label for="sens">Sensitivity <span id="sensV" class="mono">1.0</span></label>
+<input type="range" id="sens" min="0.4" max="2" step="0.1" value="1">
+</div>
+<p class="small" id="gyroNote" style="margin-top:10px">Gyroscope mode works on phones with motion sensors. You will turn the phone once to calibrate.</p>
+<div style="margin-top:16px"><button class="btn" id="startBtn">START DRILL</button></div>
+</div>
+<h2>How the full Clutch app works on iQOO</h2>
+<ol>
+<li><b>During the match</b> Clutch runs as a light foreground service: low-resolution screen recording plus the gyroscope trace. It never shows anything inside the game, so there is no in-match assistance and no unfair advantage.</li>
+<li><b>After the match</b> on-device models find every fight from HUD changes (kill feed, health, damage), a small vision-language model looks at the moments before each death (cover, positioning, peeks) and the gyro trace scores aim, just like this drill.</li>
+<li><b>Debrief</b> a short voice debrief in Telugu, Hindi or English with the three things to fix, then personal drills like this one. Progress is tracked match by match.</li>
+<li><b>Healthy play</b> when reaction time keeps dropping across a long session, Clutch tells you to take a break instead of grinding tired.</li>
+</ol>
+<p>Everything runs on the phone. Gameplay recordings never leave the device.</p>
+<footer><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><span>Built by Earle Varun Sai</span></footer>
+</div>
+<div id="drill" class="hide">
+<canvas id="cv"></canvas>
+<div id="hud" class="mono"><span id="hudL">Target 0 / 12</span><span id="hudR">Drag to aim</span></div>
+<div id="msg"><b id="msgB">Get ready</b><span id="msgS"></span></div>
+<button id="fire">FIRE</button>
+<button id="quit">Quit</button>
+</div>
+<div id="results" class="wrap hide">
+<header><div class="brand">CLUTCH<span>.</span></div><div class="tag mono">Drill report</div></header>
+<div class="score"><div class="n mono" id="rScore">0</div><div><div style="font-weight:700" id="rProfile"></div><div class="small" id="rSub"></div></div></div>
+<div class="card" id="rMetrics"></div>
+<h2>Coach says</h2>
+<div id="rTips"></div>
+<div class="row" style="margin-top:12px"><button class="btn ghost" id="speakBtn">Play voice debrief</button><button class="btn" id="againBtn">RUN AGAIN</button></div>
+<h2>Every target</h2>
+<div class="card" style="overflow-x:auto"><table id="rTable"></table></div>
+<p class="small">All of this was measured from your own input in this browser. Nothing is sent anywhere.</p>
+<footer><a href="#" id="homeLink">Back to start</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a></footer>
+</div>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const TOTAL=12, TIMEOUT=3500, R=24;
+let mode='thumb', sens=1;
+const hasMotion=('DeviceMotionEvent' in window);
+if(!hasMotion){$('gyroBtn').disabled=true;$('gyroNote').textContent='This device or browser has no motion sensor access, so thumb drag is used.';}
+$('inputSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;mode=b.dataset.v;[...$('inputSeg').children].forEach(x=>x.classList.toggle('on',x===b));});
+$('sens').addEventListener('input',e=>{sens=parseFloat(e.target.value);$('sensV').textContent=sens.toFixed(1);});
+const cv=$('cv'),ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(window.devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);}
+window.addEventListener('resize',resize);
+let state='idle', cam={x:0,y:0}, target=null, idx=0, recs=[], cur=null, raf=0, phaseT=0;
+let calib={yaw:null,pitch:null}, acc={a:0,b:0,g:0}, lastMotionT=0;
+function show(id){['home','drill','results'].forEach(x=>$(x).classList.toggle('hide',x!==id));}
+function msg(b,s){$('msgB').textContent=b;$('msgS').textContent=s||'';$('msg').classList.toggle('hide',!b);}
+async function start(){
+if(mode==='gyro'&&typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function'){
+try{await DeviceMotionEvent.requestPermission();}catch(e){}
+}
+show('drill');resize();
+try{if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();}catch(e){}
+try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape');}catch(e){}
+resize();
+cam={x:0,y:0};idx=0;recs=[];target=null;cur=null;calib={yaw:null,pitch:null};
+$('hudR').textContent=mode==='gyro'?'Turn phone to aim · tap anywhere to fire':'Drag left side to aim · FIRE to shoot';
+if(mode==='gyro'){window.addEventListener('devicemotion',onMotion);calibrate();}
+else countdown();
+loop();
+}
+function onMotion(e){
+const r=e.rotationRate;if(!r)return;
+const now=performance.now();const dt=lastMotionT?Math.min((now-lastMotionT)/1000,0.1):0;lastMotionT=now;
+const a=r.alpha||0,b=r.beta||0,g=r.gamma||0;
+if(state==='calYaw'||state==='calPitch'){acc.a+=a*dt;acc.b+=b*dt;acc.g+=g*dt;return;}
+if(state!=='play'&&state!=='wait')return;
+if(!calib.yaw)return;
+const v={a,b,g};
+const ppd=14*sens; // pixels per degree
+moveCam(v[calib.yaw.k]*calib.yaw.s*dt*ppd, v[calib.pitch.k]*calib.pitch.s*dt*ppd);
+}
+function dominant(exclude){let best=null;for(const k of ['a','b','g']){if(k===exclude)continue;if(!best||Math.abs(acc[k])>Math.abs(acc[best]))best=k;}return {k:best,s:acc[best]>=0?1:-1,m:Math.abs(acc[best])};}
+function calibrate(){
+state='calYaw';acc={a:0,b:0,g:0};msg('Calibrate: turn right','Hold the phone like in a game and turn your body to the right');
+let t0=performance.now();
+const step=()=>{
+if(state==='calYaw'){
+const d=dominant();
+if(d.m>20){calib.yaw=d;state='calPitch';acc={a:0,b:0,g:0};t0=performance.now();msg('Now tilt up','Tilt the top of the phone up, like aiming higher');}
+else if(performance.now()-t0>7000){fallbackThumb();return;}
+}else if(state==='calPitch'){
+const d=dominant(calib.yaw.k);
+if(d.m>12){calib.pitch={k:d.k,s:-d.s};msg('','');countdown();return;}
+else if(performance.now()-t0>7000){fallbackThumb();return;}
+}
+setTimeout(step,50);
+};
+step();
+}
+function fallbackThumb(){window.removeEventListener('devicemotion',onMotion);mode='thumb';$('hudR').textContent='No gyro response, using thumb drag';countdown();}
+let aimId=null,last=null;
+cv.addEventListener('pointerdown',e=>{
+if(mode==='gyro'){fire();return;}
+if(aimId===null){aimId=e.pointerId;last={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);}
+});
+cv.addEventListener('pointermove',e=>{
+if(e.pointerId!==aimId||!last)return;
+const dx=e.clientX-last.x,dy=e.clientY-last.y;last={x:e.clientX,y:e.clientY};
+moveCam(dx*sens*1.1,dy*sens*1.1);
+});
+const endAim=e=>{if(e.pointerId===aimId){aimId=null;last=null;}};
+cv.addEventListener('pointerup',endAim);cv.addEventListener('pointercancel',endAim);
+$('fire').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();fire();});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&state==='play'){e.preventDefault();fire();}});
+$('quit').addEventListener('click',()=>{stop();show('home');});
+function moveCam(dx,dy){
+if(state!=='play'&&state!=='wait')return;
+cam.x+=dx;cam.y+=dy;
+if(cur&&state==='play'){
+cur.path+=Math.hypot(dx,dy);
+if(cur.react===null&&Math.hypot(cam.x-cur.c0.x,cam.y-cur.c0.y)>4)cur.react=performance.now()-cur.t0;
+}
+}
+function countdown(){
+state='wait';let n=3;msg('3','First target appears after the countdown');
+const t=setInterval(()=>{n--;if(n>0)msg(String(n),'');else{clearInterval(t);msg('','');state='play';spawn();}},700);
+}
+function spawn(){
+idx++;
+const span=Math.max(W,H),far=Math.random()<0.5;
+const d=far?span*(0.28+Math.random()*0.14):span*(0.1+Math.random()*0.1);
+const side=Math.random()<0.5?0:Math.PI;
+const ang=side+(Math.random()-0.5)*1.1;
+let tx=Math.cos(ang)*d,ty=Math.sin(ang)*d*0.8;
+ty=Math.max(-H*0.36,Math.min(H*0.36,ty));tx=Math.max(-W*0.44,Math.min(W*0.44,tx));
+target={x:cam.x+tx,y:cam.y+ty};
+const dist=Math.hypot(tx,ty);
+cur={i:idx,t0:performance.now(),c0:{x:cam.x,y:cam.y},dist,far,react:null,path:0,shots:0,hit:false,ttk:null,maxProj:0,samples:[]};
+$('hudL').textContent='Target '+idx+' / '+TOTAL;
+}
+function fire(){
+if(state!=='play'||!cur)return;
+cur.shots++;flash=performance.now();
+const d=Math.hypot(target.x-cam.x,target.y-cam.y);
+if(d<=R){
+cur.hit=true;cur.ttk=performance.now()-cur.t0;
+const recent=cur.samples.filter(s=>cur.ttk+cur.t0-s.t<=250&&Math.hypot(target.x-s.x,target.y-s.y)<=R*2);
+if(recent.length>2){const mx=recent.reduce((a,s)=>a+s.x,0)/recent.length,my=recent.reduce((a,s)=>a+s.y,0)/recent.length;cur.jitter=Math.sqrt(recent.reduce((a,s)=>a+(s.x-mx)**2+(s.y-my)**2,0)/recent.length);}else cur.jitter=0;
+finishTarget();
+}
+}
+let flash=0;
+function finishTarget(){
+const straight=Math.max(1,cur.dist-R);
+cur.eff=cur.path>0?Math.min(1,straight/cur.path):0;
+cur.over=Math.max(0,cur.maxProj-cur.dist)/cur.dist;
+recs.push(cur);cur=null;target=null;
+if(idx>=TOTAL){state='done';setTimeout(()=>{stop();report();},350);}
+else setTimeout(()=>{if(state==='play')spawn();},380);
+}
+function loop(){
+raf=requestAnimationFrame(loop);
+const now=performance.now();
+if(cur&&state==='play'){
+const ux=(target.x-cur.c0.x)/cur.dist,uy=(target.y-cur.c0.y)/cur.dist;
+const proj=(cam.x-cur.c0.x)*ux+(cam.y-cur.c0.y)*uy;if(proj>cur.maxProj)cur.maxProj=proj;
+cur.samples.push({t:now,x:cam.x,y:cam.y});if(cur.samples.length>60)cur.samples.shift();
+if(now-cur.t0>TIMEOUT){cur.ttk=null;finishTarget();}
+}
+draw(now);
+}
+function draw(now){
+ctx.fillStyle='#0a0b0d';ctx.fillRect(0,0,W,H);
+const cx=W/2,cy=H/2,g=60;
+ctx.strokeStyle='#1a1d22';ctx.lineWidth=1;ctx.beginPath();
+const ox=((-cam.x%g)+g)%g,oy=((-cam.y%g)+g)%g;
+for(let x=ox;x<W;x+=g){ctx.moveTo(x,0);ctx.lineTo(x,H);}
+for(let y=oy;y<H;y+=g){ctx.moveTo(0,y);ctx.lineTo(W,y);}
+ctx.stroke();
+ctx.strokeStyle='#2a2e35';ctx.beginPath();ctx.moveTo(0,cy-cam.y);ctx.lineTo(W,cy-cam.y);ctx.stroke();
+if(target){
+const sx=cx+(target.x-cam.x),sy=cy+(target.y-cam.y);
+ctx.fillStyle='#e5655a';ctx.beginPath();ctx.arc(sx,sy,R,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#0a0b0d';ctx.beginPath();ctx.arc(sx,sy,R*0.55,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#e5655a';ctx.beginPath();ctx.arc(sx,sy,R*0.22,0,Math.PI*2);ctx.fill();
+if(sx<0||sx>W||sy<0||sy>H){ // edge arrow
+const a=Math.atan2(sy-cy,sx-cx),ex=cx+Math.cos(a)*Math.min(W,H)*0.42,ey=cy+Math.sin(a)*Math.min(W,H)*0.42;
+ctx.fillStyle='#e5655a';ctx.beginPath();ctx.arc(ex,ey,5,0,Math.PI*2);ctx.fill();
+}
+if(cur){const left=1-(now-cur.t0)/TIMEOUT;ctx.fillStyle='#2a2d33';ctx.fillRect(cx-60,H-14,120,4);ctx.fillStyle='#f2c230';ctx.fillRect(cx-60,H-14,120*Math.max(0,left),4);}
+}
+const f=now-flash<90;
+ctx.strokeStyle=f?'#ffffff':'#f2c230';ctx.lineWidth=2;ctx.beginPath();
+ctx.moveTo(cx-14,cy);ctx.lineTo(cx-5,cy);ctx.moveTo(cx+5,cy);ctx.lineTo(cx+14,cy);
+ctx.moveTo(cx,cy-14);ctx.lineTo(cx,cy-5);ctx.moveTo(cx,cy+5);ctx.lineTo(cx,cy+14);ctx.stroke();
+ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(cx-1,cy-1,2,2);
+}
+function stop(){
+cancelAnimationFrame(raf);window.removeEventListener('devicemotion',onMotion);lastMotionT=0;
+if(state!=='done')state='idle';
+try{if(document.fullscreenElement)document.exitFullscreen();}catch(e){}
+try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock();}catch(e){}
+}
+const med=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;};
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lin=(v,good,bad)=>clamp((v-bad)/(good-bad),0,1);
+let lastTips=[];
+function report(){
+const hits=recs.filter(r=>r.hit);
+const shots=recs.reduce((a,r)=>a+r.shots,0);
+const hitRate=hits.length/TOTAL;
+const shotAcc=shots?hits.length/shots:0;
+const ttk=med(hits.map(r=>r.ttk));
+const react=med(recs.filter(r=>r.react!==null).map(r=>r.react));
+const eff=avg(hits.map(r=>r.eff));
+const over=avg(hits.map(r=>r.over));
+const jit=med(hits.map(r=>r.jitter||0));
+const sAcc=hitRate*0.6+shotAcc*0.4;
+const sSpeed=ttk===null?0:lin(ttk,500,2600);
+const sReact=react===null?0:lin(react,180,700);
+const sEff=eff===null?0:lin(eff,0.95,0.45);
+const sCtrl=over===null?0:lin(over,0,0.45);
+const score=Math.round(100*(sAcc*0.3+sSpeed*0.25+sReact*0.15+sEff*0.15+sCtrl*0.15));
+$('rScore').textContent=score;
+let prof='Balanced aimer';
+if(hitRate<0.5)prof='Still finding the targets';
+else if(sSpeed>0.6&&sCtrl<0.5)prof='Fast but overshooting';
+else if(sSpeed<0.4&&sAcc>0.75)prof='Accurate but slow';
+else if(sEff<0.5)prof='Curvy crosshair path';
+else if(score>=80)prof='Clutch-ready';
+$('rProfile').textContent=prof;
+$('rSub').textContent=(mode==='gyro'?'Gyroscope':'Thumb drag')+' · sensitivity '+sens.toFixed(1)+' · '+hits.length+'/'+TOTAL+' targets';
+const fmt=(v,u,d=0)=>v===null?'n/a':v.toFixed(d)+u;
+const M=[
+['Targets hit',hits.length+' / '+TOTAL,hitRate],
+['Shot accuracy',fmt(shotAcc*100,'%'),shotAcc],
+['Time to kill (median)',fmt(ttk,' ms'),sSpeed],
+['Reaction to first move',fmt(react,' ms'),sReact],
+['Path efficiency',fmt(eff===null?null:eff*100,'%'),sEff],
+['Overshoot',fmt(over===null?null:over*100,'%'),sCtrl],
+];
+$('rMetrics').innerHTML=M.map(m=>`<div class="metric"><span>${m[0]}</span><span class="v">${m[1]}</span><div class="bar"><i style="width:${Math.round(clamp(m[2],0,1)*100)}%"></i></div></div>`).join('');
+const tips=[];
+if(hitRate<0.5)tips.push(['Find the target first','You hit '+hits.length+' of '+TOTAL+'. Follow the red marker at the edge of the screen and move in one smooth motion toward it before worrying about speed.',500]);
+if(over!==null&&over>0.12)tips.push(['You overshoot your targets','On average your crosshair went '+Math.round(over*100)+'% past the target before coming back. Lower your sensitivity about 10% or slow your thumb in the last part of each flick.',over*100]);
+if(eff!==null&&eff<0.75)tips.push(['Your aim path is curvy','Only '+Math.round(eff*100)+'% of your crosshair movement went straight toward the target. Practise flicking in a straight line: look at the target, then move directly to it.',(1-eff)*90]);
+const missed=shots-hits.length;
+if(missed>=3)tips.push(['You fire before you settle','You fired '+missed+' shots that missed. Let the crosshair stop on the target, then tap. In a real fight, missed shots also give away your position.',missed*6]);
+if(react!==null&&react>380)tips.push(['Start moving sooner','You took '+Math.round(react)+' ms on average before your crosshair started moving. Keep your crosshair at head height and pre-aim where enemies will appear so you need to move less.',(react-380)/8]);
+const near=hits.filter(r=>!r.far).map(r=>r.ttk),farr=hits.filter(r=>r.far).map(r=>r.ttk);
+const mn=med(near),mf=med(farr);
+if(mn&&mf&&mf>mn*1.6)tips.push(['Long flicks cost you','Far targets took '+Math.round(mf)+' ms against '+Math.round(mn)+' ms for close ones. Practise long flicks, or use the gyroscope for the final adjustment.',(mf/mn)*8]);
+const h1=hits.filter(r=>r.i<=TOTAL/2).map(r=>r.ttk),h2=hits.filter(r=>r.i>TOTAL/2).map(r=>r.ttk);
+const m1=med(h1),m2=med(h2);
+if(m1&&m2&&m2>m1*1.25)tips.push(['You slowed down at the end','Your second half was '+Math.round((m2/m1-1)*100)+'% slower than your first. In the full app, this is how Clutch spots fatigue and tells you to take a break.',12]);
+if(jit!==null&&jit>6&&hits.length>3)tips.push(['Shaky final aim','Your crosshair moved about '+jit.toFixed(1)+' px in the last moment before each shot. Use a lighter thumb, or let the gyroscope handle small corrections.',jit]);
+tips.sort((a,b)=>b[2]-a[2]);
+let shown=tips.slice(0,3);
+if(!shown.length)shown=[['Clean run','No major weakness in this drill. Raise the sensitivity by 0.2 and run it again to push your speed.',0]];
+lastTips=shown;
+$('rTips').innerHTML=shown.map(t=>`<div class="tip"><b>${t[0]}</b>${t[1]}</div>`).join('');
+$('rTable').innerHTML='<tr><th>#</th><th>Dist</th><th>Result</th><th>React</th><th>Path</th><th>Over</th></tr>'+recs.map(r=>`<tr><td>${r.i}</td><td>${r.far?'far':'near'}</td><td>${r.hit?Math.round(r.ttk)+' ms':'missed'}</td><td>${r.react===null?'n/a':Math.round(r.react)}</td><td>${r.hit?Math.round(r.eff*100)+'%':'n/a'}</td><td>${r.hit?Math.round(r.over*100)+'%':'n/a'}</td></tr>`).join('');
+show('results');window.scrollTo(0,0);
+}
+$('speakBtn').addEventListener('click',()=>{
+if(!('speechSynthesis' in window)){alertless('Voice is not supported in this browser.');return;}
+speechSynthesis.cancel();
+const text='Here is your debrief. '+lastTips.map(t=>t[0]+'. '+t[1]).join(' ');
+const u=new SpeechSynthesisUtterance(text);u.lang='en-IN';u.rate=1;
+const v=speechSynthesis.getVoices().find(v=>v.lang==='en-IN');if(v)u.voice=v;
+speechSynthesis.speak(u);
+});
+function alertless(t){$('speakBtn').textContent=t;}
+$('againBtn').addEventListener('click',start);
+$('startBtn').addEventListener('click',start);
+$('homeLink').addEventListener('click',e=>{e.preventDefault();show('home');});
+window.__clutch={get calib(){return calib},get mode(){return mode},get state(){return state},get cam(){return cam},get target(){return target},fire,moveCam};
+})();
+</script>
+</body>
+</html>
